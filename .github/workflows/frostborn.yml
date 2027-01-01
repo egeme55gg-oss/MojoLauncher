@@ -1,0 +1,76 @@
+name: Build Frostborn
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Rename and restyle
+        run: |
+          pip install pillow
+          python3 - <<'PY'
+          import re,glob
+          from PIL import Image,ImageDraw
+          R='app_mojo/src/main/res'
+          def sub(f,a,b):
+              s=open(f).read(); open(f,'w').write(s.replace(a,b))
+          for k,v in dict(minebutton_color='#7FE3FF',minebutton_secondary='#1B2A41',background_app='#0B1220',background_overlay='#2A3F5F',background_status_bar='#111C30',background_bottom_bar='#101A2C',primary_text='#F2FAFF',secondary_text='#9FB8D0').items():
+              f=R+'/values/colors.xml'; s=open(f).read()
+              open(f,'w').write(re.sub(f'(name="{k}">)[^<]*',r'\g<1>'+v,s))
+          for f in glob.glob(R+'/values*/strings.xml'):
+              s=open(f).read()
+              s=re.sub(r'MojoLauncher|MJLauncher|Mojo Launcher','Frostborn',s); open(f,'w').write(s)
+          sub('app_mojo/build.gradle','git.artdeell.mjlaunch','com.frostborn.launcher')
+          def flake(n,bg,k=0.34):
+              S=1024; im=Image.new('RGBA',(S,S),bg); d=ImageDraw.Draw(im); c=S/2
+              import math
+              for i in range(6):
+                  a=math.radians(60*i)
+                  p=lambda r,da=0:(c+r*S*math.cos(a+da),c+r*S*math.sin(a+da))
+                  d.line([(c,c),p(k)],fill='#BFF1FF',width=int(S*k*.12))
+                  for s in(1,-1): d.line([p(k*.6),p(k*.85,s*.25)],fill='#BFF1FF',width=int(S*k*.09))
+              return im.resize((n,n),Image.LANCZOS)
+          for f in glob.glob(R+'/mipmap-*/ic_launcher*.webp'):
+              n=Image.open(f).size[0]
+              flake(n,(0,0,0,0),.28).save(f) if 'foreground' in f else flake(n,'#0B1220').save(f)
+          f=R+'/values/ic_launcher_background.xml'; s=open(f).read()
+          open(f,'w').write(re.sub(r'#[0-9A-Fa-f]{6,8}','#0B1220',s))
+          sub(R+'/drawable/../../java/git/artdeell/mojo/Tools.java','APP_NAME = "MojoLauncher"','APP_NAME = "Frostborn"')
+          flake(373,'#0B1220').save(R+'/drawable/ic_mojo_full.webp')
+          s=open('README.md').read()
+          open('README.md','w').write("# Frostborn\n\nModified version of MojoLauncher (new name, colors, icon, app ID). Same license, see LICENSE.\n\n"+s)
+          PY
+      - name: Get LTW
+        uses: dawidd6/action-download-artifact@v6
+        continue-on-error: true
+        with:
+          repo: MojoLauncher/LTW
+          workflow: android.yml
+          workflow_conclusion: success
+          name: output-aar
+          path: app_mojo/libs
+      - name: Get Mesa
+        uses: dawidd6/action-download-artifact@v6
+        continue-on-error: true
+        with:
+          repo: MojoLauncher/mesa-unified2
+          workflow: android.yml
+          workflow_conclusion: success
+          name: mesa-aar
+          path: app_mojo/libs
+          branch: mojo/26.3
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.5'
+      - run: gradle :app_mojo:assembleFullDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Frostborn-apk
+          path: app_mojo/build/outputs/apk/full/debug/*.apk
+
