@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="control_button_color">##FFA000</color>
+    <color name="control_button_color">#FFA000</color>
     <color name="control_button_pressed_color">#FFD600</color>
 
-    <color name="minebutton_color">##FFD600</color>
+    <color name="minebutton_color">#FFD600</color>
     <color name="minebutton_secondary">#FFA000</color>
     <color name="background_app">#FFF59D</color>
     <color name="divider">@color/background_overlay</color>
